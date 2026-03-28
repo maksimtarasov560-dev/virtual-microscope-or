@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Виртуальный микроскоп FINAL</title>
+
+<style>
+body{
+    margin:0;
+    font-family:Arial;
+    color:white;
+    overflow:hidden;
+    background:url('https://i.pinimg.com/originals/27/5c/c3/275cc3c2995b9df5976cd7b04f0542b5.jpg') no-repeat center/cover;
+}
+
+body::before{
+    content:"";
+    position:fixed;
+    width:100%;
+    height:100%;
+    background:rgba(0,0,0,0.7);
+    z-index:-1;
+}
+
+/* старт */
+#startScreen{
+    height:100vh;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    gap:20px;
+}
+
+input{
+    padding:10px;
+    width:400px;
+    border-radius:10px;
+    border:none;
+}
+
+button{
+    padding:10px 20px;
+    background:#00ff88;
+    border:none;
+    border-radius:10px;
+    cursor:pointer;
+    font-weight:bold;
+}
+
+/* приложение */
+#app{
+    display:none;
+    height:100vh;
+    position:relative;
+}
+
+/* центр */
+#center{
+    position:absolute;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+}
+
+#view{
+    width:520px;
+    height:520px;
+    border-radius:50%;
+    overflow:hidden;
+    border:10px solid #00ff88;
+    box-shadow:0 0 40px #00ff88;
+    position:relative;
+    background:black;
+}
+
+#slide{
+    position:absolute;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%) scale(1);
+    cursor:grab;
+}
+
+/* стрелки */
+#left{
+    position:absolute;
+    left:40px;
+    top:50%;
+    transform:translateY(-50%);
+}
+
+.arrow{
+    width:60px;
+    height:60px;
+    border:2px solid #00ff88;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    margin:5px;
+    border-radius:10px;
+    cursor:pointer;
+}
+
+/* правая панель */
+#right{
+    position:absolute;
+    right:40px;
+    top:50%;
+    transform:translateY(-50%);
+}
+
+/* группы */
+.group{
+    margin-bottom:20px;
+    text-align:center;
+}
+
+/* вертикальные ряды */
+.row{
+    display:flex;
+    gap:8px;
+    justify-content:center;
+}
+
+/* НАСТОЯЩИЕ ВЕРТИКАЛЬНЫЕ ПОЛЗУНКИ */
+.slider{
+    writing-mode: vertical-lr;
+    direction: rtl;
+    width:30px;
+    height:200px;
+}
+
+/* колбы */
+#bottom{
+    position:absolute;
+    bottom:20px;
+    left:50%;
+    transform:translateX(-50%);
+    display:flex;
+    gap:20px;
+}
+
+.flask{
+    width:70px;
+    height:90px;
+    border-radius:20px;
+    display:flex;
+    justify-content:center;
+    align-items:flex-end;
+    cursor:pointer;
+    font-size:12px;
+}
+
+.hema{background:linear-gradient(purple,#b266ff);}
+.eosin{background:linear-gradient(pink,#ff99cc);}
+.meth{background:linear-gradient(blue,#66b3ff);}
+
+/* выход */
+#exit{
+    position:absolute;
+    top:20px;
+    left:20px;
+    background:red;
+}
+</style>
+</head>
+
+<body>
+
+<div id="startScreen">
+    <h1>🔬 Микроскоп</h1>
+    <input id="urlInput" placeholder="Вставь ссылку">
+    <button onclick="startApp()">Старт</button>
+</div>
+
+<div id="app">
+
+<button id="exit" onclick="location.reload()">Выход</button>
+
+<div id="left">
+<div class="arrow" onclick="move(0,-20)">↑</div>
+<div class="arrow" onclick="move(-20,0)">←</div>
+<div class="arrow" onclick="move(20,0)">→</div>
+<div class="arrow" onclick="move(0,20)">↓</div>
+</div>
+
+<div id="center">
+<div id="view">
+<img id="slide">
+</div>
+</div>
+
+<div id="right">
+
+<div class="group">
+<p>Фокус</p>
+<div class="row">
+<input type="range" id="f1" min="0" max="100" class="slider">
+<input type="range" id="f2" min="0" max="100" class="slider">
+<input type="range" id="f3" min="0" max="100" class="slider">
+</div>
+</div>
+
+<div class="group">
+<p>Свет</p>
+<div class="row">
+<input type="range" id="l1" min="0" max="100" class="slider">
+<input type="range" id="l2" min="0" max="100" class="slider">
+<input type="range" id="l3" min="0" max="100" class="slider">
+</div>
+</div>
+
+<button onclick="zoom(1)">×40</button>
+<button onclick="zoom(2)">×100</button>
+<button onclick="zoom(4)">×400</button>
+
+<button onclick="nextStudent()">Следующий ученик</button>
+
+</div>
+
+<div id="bottom">
+<div class="flask hema" onclick="stain(260)">Гематоксилин</div>
+<div class="flask eosin" onclick="stain(320)">Эозин</div>
+<div class="flask meth" onclick="stain(200)">Метиленовый</div>
+</div>
+
+</div>
+
+<script>
+
+let slide = document.getElementById("slide");
+let scale = 1;
+let pos = {x:0,y:0};
+let dragging = false;
+let offset = {x:0,y:0};
+let stainVal = 0;
+
+let focusTarget = 0;
+let lightTarget = 0;
+
+function startApp(){
+    let url = document.getElementById("urlInput").value;
+    if(!url){
+        alert("Вставь ссылку");
+        return;
+    }
+
+    slide.src = url;
+
+    document.getElementById("startScreen").style.display = "none";
+    document.getElementById("app").style.display = "block";
+
+    randomize();
+    updateFilters();
+}
+
+function randomize(){
+    focusTarget = Math.random()*300;
+    lightTarget = Math.random()*300;
+
+    f1.value = Math.random()*100;
+    f2.value = Math.random()*100;
+    f3.value = Math.random()*100;
+
+    l1.value = Math.random()*100;
+    l2.value = Math.random()*100;
+    l3.value = Math.random()*100;
+}
+
+function move(x,y){
+    pos.x += x;
+    pos.y += y;
+    updateTransform();
+}
+
+slide.onmousedown = (e)=>{
+    dragging = true;
+    offset.x = e.clientX - pos.x;
+    offset.y = e.clientY - pos.y;
+};
+
+window.onmouseup = ()=> dragging=false;
+
+window.onmousemove = (e)=>{
+    if(dragging){
+        pos.x = e.clientX - offset.x;
+        pos.y = e.clientY - offset.y;
+        updateTransform();
+    }
+};
+
+function updateTransform(){
+    slide.style.transform =
+    `translate(calc(-50% + ${pos.x}px), calc(-50% + ${pos.y}px)) scale(${scale})`;
+}
+
+function zoom(val){
+    scale = val;
+    updateTransform();
+}
+
+document.getElementById("view").onwheel = (e)=>{
+    e.preventDefault();
+    scale += e.deltaY * -0.001;
+    scale = Math.min(Math.max(.5, scale), 5);
+    updateTransform();
+};
+
+function updateFilters(){
+
+    let f = +f1.value + +f2.value + +f3.value;
+    let blur = Math.abs(focusTarget - f) / 12;
+
+    let l = +l1.value + +l2.value + +l3.value;
+    let brightness = 70 + (100 - Math.abs(lightTarget - l)/3);
+
+    slide.style.filter =
+    `blur(${blur}px) brightness(${brightness}%) hue-rotate(${stainVal}deg)`;
+}
+
+document.querySelectorAll("input[type=range]").forEach(el=>{
+    el.oninput = updateFilters;
+});
+
+function stain(val){
+    stainVal = val;
+    updateFilters();
+}
+
+function nextStudent(){
+    pos = {x:0,y:0};
+    scale = 1;
+    stainVal = 0;
+
+    randomize();
+    updateTransform();
+    updateFilters();
+
+    alert("Новый ученик");
+}
+
+</script>
+
+</body>
+</html>
